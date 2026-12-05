@@ -7,8 +7,10 @@ By replacing our manual systems, it streamlines the entire lifecycle:
 * **Higher Application Conversions:** Eliminates friction by hooking directly into Discord's native community onboarding, instantly triggering the application workflow and delivering instructions without requiring manual pings or extra steps from the user.
 * **Absolute Privacy:** Replaces public application channels, keeping all user information, feedback, and decisions strictly confidential from the general community.
 * **Collaborative Lead Visibility:** Generates dedicated private threads, allowing direct communication with the applicant while ensuring the entire process remains visible and open for discussion among all Team Leads.
+* **Automatic Cleanup:** Pings applicants who go quiet, then deletes abandoned application threads after a grace period, so stale tickets never pile up.
+* **Private Team Conversations:** Lets Team Leads spin up their own private threads on demand, instead of borrowing an applicant's thread.
 * **Seamless Role Compatibility:** Hooks directly into the server's pre-existing role hierarchy—requiring zero structural changes to current permissions or setups.
-* **Streamlined Processing:** Provides Team Leads with a fast, intuitive slash-command interfaceto assign roles, deliver updates, and archive tickets without ever leaving the server.
+* **Streamlined Processing:** Provides Team Leads with a fast, intuitive slash-command interface to assign roles, deliver updates, and close tickets without ever leaving the server.
 
 > Want to help? Join the [Discord!](https://discord.gg/CQnkc5gS6a) Any help, big or small, would be greatly appreciated!
 
@@ -28,12 +30,15 @@ The bot is entirely driven by Discord slash commands.
 ### Setup
 
 #### `/set_config`
-**Syntax:** `/set_config applicant_role:[@role] team_lead_role:[@role] app_channel:[#channel] form_link:[URL]`
-Initializes or updates the bot's core settings. The bot will not function until this command is run.
+**Syntax:** `/set_config applicant_role:[@role] team_lead_role:[@role] app_channel:[#channel] form_link:[URL] auto_ping_duration:[days] auto_deletion_duration:[hours] (optional) private_channel:[#channel] (optional)`
+Initializes or updates the bot's core settings (Administrator only). The bot will not function until this command is run. Every run overwrites all saved settings, so include any optional values you want to keep.
 * **`applicant_role`**: The base role assigned to users while they are actively applying.
-* **`team_lead_role`**: The role that will be pinged inside the private thread when a new ticket opens.
-* **`app_channel`**: The channel where the bot will spawn the private threads.
+* **`team_lead_role`**: The role that will be pinged inside new application and private threads.
+* **`app_channel`**: The channel where the bot will spawn the private application threads.
 * **`form_link`**: The external URL (e.g., Google Form) delivered to the applicant.
+* **`auto_ping_duration`**: Days of inactivity in an application thread before the applicant is pinged.
+* **`auto_deletion_duration`** *(optional, default 24)*: Hours after that ping before the thread is deleted if the applicant still hasn't replied.
+* **`private_channel`** *(optional)*: The channel where `/create_private` threads are made. Defaults to `app_channel` if left blank.
 
 ### Workflow
 All application processing is handled directly inside the applicant's private thread. This replaces the old workflow of announcing approvals and rejections in public channels, keeping the server clean and communication direct.
@@ -52,7 +57,26 @@ Declines the applicant.
 **Syntax:** `/close_ticket user:[@user]`
 Finalizes the application lifecycle and cleans up the server. 
 * **When to use:** Execute this command only *after* the approval/rejection has been sent and the applicant has acknowledged the decision. 
-* **Action:** Removes the user's base Applicant role and permanently archives and locks the private thread to preserve the historical record.
+* **Action:** Removes the user's base Applicant role, locks the private thread, and deletes it a few seconds later. The inactivity timer for that thread is also cancelled.
+
+### Private Conversations
+
+#### `/create_private`
+**Syntax:** `/create_private title:[text]`
+Creates a private thread for Team Leads to talk among themselves, such as when discussing an applicant without borrowing their thread.
+* **`title`**: The name of the thread.
+* **Action:** Creates the thread in `private_channel` (or `app_channel` if none is set) and pings the Team Lead role. Add anyone else by pinging them manually.
+* Private threads are **never** auto-deleted.
+
+## Automatic Inactivity Handling
+
+Every application thread is tracked from the moment it is created:
+
+1. If nobody (other than a bot) sends a message in the thread for `auto_ping_duration` days, the applicant is pinged with a countdown showing when the thread will be deleted.
+2. If a message is sent in the thread at any point, the timer resets and any pending deletion is cancelled.
+3. If `auto_deletion_duration` hours pass after the ping with no message, the thread is deleted and the applicant role is removed, so the user can re-trigger onboarding later.
+
+Timers are saved to disk, so they survive bot restarts.
 
 ---
 
